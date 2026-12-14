@@ -203,7 +203,19 @@ struct ScheduleView: View {
                 return EpisodeGroup(show: show, seasonNumber: seasonNumber, episodeNumbers: episodeNumbers, date: earliestDate)
             }
 
-            return DaySection(day: day, groups: groups.sorted { ($0.date ?? .distantFuture) < ($1.date ?? .distantFuture) })
+            // Départage déterministe : Dictionary(grouping:) ne garantit aucun
+            // ordre, et daySections est recalculé à chaque évaluation de body
+            // (donc pendant le scroll). Sans critère secondaire, deux séries à
+            // la même heure échangeaient leur place à l'écran.
+            let sortedGroups = groups.sorted { lhs, rhs in
+                let lhsDate = lhs.date ?? .distantFuture
+                let rhsDate = rhs.date ?? .distantFuture
+                if lhsDate != rhsDate { return lhsDate < rhsDate }
+                let titleOrder = lhs.show.title.localizedStandardCompare(rhs.show.title)
+                if titleOrder != .orderedSame { return titleOrder == .orderedAscending }
+                return lhs.id < rhs.id
+            }
+            return DaySection(day: day, groups: sortedGroups)
         }
     }
 
